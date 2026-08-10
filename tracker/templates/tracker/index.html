@@ -1,0 +1,105 @@
+{% load static %}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GROUNDTRACK &mdash; Weather Satellite Pass Planner</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{% static 'tracker/vendor/leaflet/leaflet.css' %}" />
+  <link rel="stylesheet" href="{% static 'tracker/css/dashboard.css' %}" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="topbar-brand">
+        <span class="brand-accent">&#9679;</span> GROUNDTRACK
+        <span class="brand-sub">weather satellite pass planner</span>
+      </div>
+      <div id="utc-clock">&mdash;</div>
+    </header>
+
+    <aside class="sidebar">
+      <section>
+        <h2 class="panel-heading">Satellites</h2>
+        <div id="satellite-list"></div>
+      </section>
+
+      <section>
+        <h2 class="panel-heading">Ground station</h2>
+        <div class="observer-form">
+          <div class="observer-field">
+            <label for="observer-label">Label</label>
+            <input id="observer-label" type="text" />
+          </div>
+          <div class="observer-field">
+            <label for="observer-lat">Latitude</label>
+            <input id="observer-lat" type="number" step="0.0001" />
+          </div>
+          <div class="observer-field">
+            <label for="observer-lon">Longitude</label>
+            <input id="observer-lon" type="number" step="0.0001" />
+          </div>
+          <div class="observer-field">
+            <label for="observer-alt">Altitude (m)</label>
+            <input id="observer-alt" type="number" step="1" />
+          </div>
+          <div class="btn-row">
+            <button class="btn" id="locate-me-btn" type="button">Use my location</button>
+            <button class="btn" id="recenter-btn" type="button">Center map</button>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2 class="panel-heading">Pass search</h2>
+        <div class="pass-controls">
+          <div class="observer-field">
+            <label for="min-elevation">Min elevation (&deg;)</label>
+            <input id="min-elevation" type="number" value="15" min="0" max="89" />
+          </div>
+          <div class="observer-field">
+            <label for="days-ahead">Days ahead</label>
+            <input id="days-ahead" type="number" value="5" min="1" max="10" />
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="btn btn-primary" id="calculate-passes-btn" type="button">Calculate passes</button>
+        </div>
+        <div id="status-line"></div>
+      </section>
+    </aside>
+
+    <div class="main-column">
+      <div class="map-wrap">
+        <div id="live-map"></div>
+        <div class="map-legend">
+          Live SGP4 propagation, updated every second.<br />
+          Dashed ring = satellite horizon footprint.
+        </div>
+      </div>
+      <section class="passes-section">
+        <h2 class="panel-heading">Upcoming passes</h2>
+        <div id="passes-panel">
+          <div class="empty-state">Select satellites and click &ldquo;Calculate passes&rdquo; to see the next capture windows for your ground station.</div>
+        </div>
+      </section>
+    </div>
+
+    <aside class="inspector">
+      <h2 class="panel-heading">Sky plot</h2>
+      <div id="sky-plot-title"></div>
+      <div class="sky-plot-frame">
+        <canvas id="sky-plot-canvas"></canvas>
+      </div>
+      <div class="inspector-notes">
+        <p><strong>Reading the plot:</strong> the center is straight up (zenith, 90&deg; elevation); the outer ring is the horizon (0&deg;). The colored trace is the satellite's path across the sky during the selected pass, from AOS to LOS, with the culmination (max elevation) circled &mdash; typically the best moment for signal capture.</p>
+        <p>Click any row in the passes table to plot it here.</p>
+      </div>
+    </aside>
+  </div>
+
+  <script src="{% static 'tracker/js/bundle.js' %}"></script>
+</body>
+</html>

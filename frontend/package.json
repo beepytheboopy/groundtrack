@@ -1,0 +1,19 @@
+{
+  "name": "satellite-tracker-frontend",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "build": "esbuild src/main.ts --bundle --outfile=../tracker/static/tracker/js/bundle.js --format=iife --target=es2020 --minify --sourcemap",
+    "watch": "esbuild src/main.ts --bundle --outfile=../tracker/static/tracker/js/bundle.js --format=iife --target=es2020 --sourcemap --watch",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "esbuild": "^0.23.0",
+    "typescript": "^5.5.4",
+    "@types/leaflet": "^1.9.12"
+  },
+  "dependencies": {
+    "leaflet": "^1.9.4",
+    "satellite.js": "^5.0.0"
+  }
+}

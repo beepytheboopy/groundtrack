@@ -1,0 +1,354 @@
+/* ---------------------------------------------------------------------
+   Design tokens
+   Palette: near-black ground-station console, phosphor-green telemetry
+   accent, amber for warnings/marginal passes, cool blue for polar/APT
+   satellites vs. warm amber for geostationary.
+--------------------------------------------------------------------- */
+:root {
+  --bg-void: #0a0d12;
+  --bg-panel: #10141c;
+  --bg-panel-raised: #161b26;
+  --line: #232a38;
+  --line-bright: #364152;
+  --text-primary: #e2e8f0;
+  --text-dim: #8b98ab;
+  --text-faint: #5b6678;
+  --accent: #4ade80;
+  --accent-dim: rgba(74, 222, 128, 0.15);
+  --amber: #f5a623;
+  --danger: #f87171;
+
+  --font-display: "Space Grotesk", "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", "SFMono-Regular", Menlo, monospace;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg-void);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 14px;
+}
+
+@font-face {
+  font-family: "Space Grotesk";
+  src: local("Space Grotesk");
+}
+
+/* ---------------------------------------------------------------------
+   Shell layout
+--------------------------------------------------------------------- */
+.app-shell {
+  display: grid;
+  grid-template-columns: 320px 1fr 340px;
+  grid-template-rows: 56px 1fr;
+  grid-template-areas:
+    "topbar topbar topbar"
+    "sidebar main   inspector";
+  height: 100vh;
+  min-height: 640px;
+}
+
+@media (max-width: 1100px) {
+  .app-shell {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto auto auto auto;
+    grid-template-areas:
+      "topbar"
+      "sidebar"
+      "main"
+      "inspector";
+    height: auto;
+  }
+}
+
+.topbar {
+  grid-area: topbar;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-panel);
+}
+
+.topbar-brand {
+  font-family: var(--font-display);
+  font-weight: 600;
+  font-size: 17px;
+  letter-spacing: 0.02em;
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.topbar-brand .brand-accent { color: var(--accent); }
+.topbar-brand .brand-sub {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-faint);
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+#utc-clock {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+  font-size: 13px;
+  letter-spacing: 0.04em;
+}
+
+/* ---------------------------------------------------------------------
+   Sidebar: satellite catalog + observer form
+--------------------------------------------------------------------- */
+.sidebar {
+  grid-area: sidebar;
+  border-right: 1px solid var(--line);
+  background: var(--bg-panel);
+  overflow-y: auto;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+}
+
+.panel-heading {
+  font-family: var(--font-display);
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--text-faint);
+  margin: 0 0 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.panel-heading::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.sat-item {
+  display: grid;
+  grid-template-columns: auto auto 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 6px;
+  border-radius: 4px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.sat-item:hover { background: var(--bg-panel-raised); }
+.sat-item input { accent-color: var(--sat-color, var(--accent)); }
+.sat-item-dot {
+  width: 8px; height: 8px; border-radius: 50%;
+  background: var(--sat-color, var(--accent));
+  box-shadow: 0 0 6px var(--sat-color, var(--accent));
+}
+.sat-item-name { font-weight: 600; grid-row: 1; }
+.sat-item-meta {
+  grid-column: 3; grid-row: 2;
+  font-size: 11px; color: var(--text-faint);
+}
+.sat-item:has(input:checked) {
+  background: var(--bg-panel-raised);
+  border-color: var(--line-bright);
+}
+
+.observer-form { display: flex; flex-direction: column; gap: 8px; }
+.observer-field { display: flex; flex-direction: column; gap: 3px; }
+.observer-field label {
+  font-size: 10px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--text-faint);
+}
+.observer-field input {
+  background: var(--bg-void);
+  border: 1px solid var(--line);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  padding: 7px 9px;
+  border-radius: 4px;
+  font-size: 13px;
+}
+.observer-field input:focus { outline: 1px solid var(--accent); border-color: var(--accent); }
+
+.btn-row { display: flex; gap: 8px; margin-top: 4px; }
+
+.btn {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  padding: 8px 12px;
+  border-radius: 4px;
+  border: 1px solid var(--line-bright);
+  background: var(--bg-panel-raised);
+  color: var(--text-primary);
+  cursor: pointer;
+  flex: 1;
+}
+.btn:hover { border-color: var(--accent); color: var(--accent); }
+.btn:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.btn-primary {
+  background: var(--accent);
+  color: #06210f;
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.btn-primary:hover { filter: brightness(1.08); color: #06210f; }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.pass-controls { display: flex; gap: 10px; }
+.pass-controls .observer-field { flex: 1; }
+
+#status-line {
+  font-size: 11px;
+  color: var(--text-faint);
+  min-height: 14px;
+}
+#status-line.status-error { color: var(--danger); }
+
+/* ---------------------------------------------------------------------
+   Main: live map + passes table
+--------------------------------------------------------------------- */
+.main-column {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+#live-map {
+  flex: 1;
+  min-height: 320px;
+  background: #060810;
+}
+
+.map-legend {
+  position: absolute;
+  z-index: 500;
+  margin: 10px;
+  background: rgba(16, 20, 28, 0.85);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  padding: 8px 10px;
+  font-size: 10px;
+  color: var(--text-dim);
+  backdrop-filter: blur(4px);
+}
+
+.map-wrap { position: relative; flex: 1; display: flex; }
+
+.passes-section {
+  border-top: 1px solid var(--line);
+  background: var(--bg-panel);
+  padding: 16px 18px;
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.passes-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.passes-table th {
+  text-align: left;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-faint);
+  border-bottom: 1px solid var(--line);
+  padding: 6px 8px;
+}
+.passes-table td { padding: 8px; border-bottom: 1px solid var(--line); }
+.pass-row { cursor: pointer; }
+.pass-row:hover { background: var(--bg-panel-raised); }
+.pass-row.selected { background: var(--accent-dim); }
+.sat-swatch {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px;
+}
+.countdown { color: var(--accent); font-variant-numeric: tabular-nums; }
+
+.elev-pill {
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 20px;
+  font-size: 11px;
+}
+.elev-excellent { background: rgba(74, 222, 128, 0.18); color: var(--accent); }
+.elev-good { background: rgba(245, 166, 35, 0.15); color: var(--amber); }
+.elev-marginal { background: rgba(148, 163, 184, 0.15); color: var(--text-dim); }
+
+.empty-state { color: var(--text-faint); font-size: 12.5px; padding: 8px 4px; }
+
+/* ---------------------------------------------------------------------
+   Inspector: sky plot
+--------------------------------------------------------------------- */
+.inspector {
+  grid-area: inspector;
+  border-left: 1px solid var(--line);
+  background: var(--bg-panel);
+  padding: 18px;
+  overflow-y: auto;
+}
+
+#sky-plot-title {
+  font-size: 12px;
+  color: var(--text-dim);
+  margin: 0 0 10px;
+  min-height: 15px;
+}
+
+.sky-plot-frame {
+  aspect-ratio: 1 / 1;
+  width: 100%;
+  background: var(--bg-void);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#sky-plot-canvas { width: 100%; height: 100%; }
+
+.inspector-notes {
+  margin-top: 18px;
+  font-size: 11.5px;
+  color: var(--text-faint);
+  line-height: 1.6;
+}
+.inspector-notes strong { color: var(--text-dim); }
+
+/* ---------------------------------------------------------------------
+   Leaflet marker overrides
+--------------------------------------------------------------------- */
+.sat-dot {
+  display: block;
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  background: var(--sat-color);
+  box-shadow: 0 0 0 3px rgba(0,0,0,0.4), 0 0 10px 2px var(--sat-color);
+}
+.observer-dot {
+  display: block;
+  width: 100%; height: 100%;
+  border-radius: 50%;
+  background: var(--text-primary);
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 8px var(--accent);
+}
+.sat-tooltip .sat-tooltip-inner {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+}
+.leaflet-tooltip.sat-tooltip {
+  background: rgba(16, 20, 28, 0.92);
+  border: 1px solid var(--line-bright);
+  color: var(--text-primary);
+}
+.leaflet-container { font-family: var(--font-mono); background: #060810; }
+
+/* Scrollbars to match the console aesthetic */
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-track { background: var(--bg-panel); }
+::-webkit-scrollbar-thumb { background: var(--line-bright); border-radius: 4px; }

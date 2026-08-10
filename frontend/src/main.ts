@@ -4,9 +4,16 @@ import { buildSatrec, groundTrack, propagate } from "./propagate";
 import type { TrackedSat } from "./propagate";
 import { renderPassesTable } from "./passesPanel";
 import { SkyPlot } from "./skyplot";
+import { guessTimeZone, tzAbbrev } from "./tz";
 import type { Observer, PassEvent, PassesResponse, SatelliteMeta } from "./types";
 
-const DEFAULT_OBSERVER: Observer = { lat: 40.7128, lon: -74.006, altMeters: 10, label: "New York, US" };
+const DEFAULT_OBSERVER: Observer = {
+  lat: 40.7128,
+  lon: -74.006,
+  altMeters: 10,
+  label: "New York, US",
+  tz: guessTimeZone(40.7128, -74.006),
+};
 const LIVE_TICK_MS = 1000;
 const GROUND_TRACK_MINUTES = 100; // ~ one LEO orbit
 
@@ -103,8 +110,20 @@ class Dashboard {
       const lon = parseFloat(lonInput.value);
       const alt = parseFloat(altInput.value) || 0;
       if (Number.isNaN(lat) || Number.isNaN(lon)) return;
-      this.observer = { lat, lon, altMeters: alt, label: labelInput.value || "Ground station" };
+      this.observer = {
+        lat,
+        lon,
+        altMeters: alt,
+        label: labelInput.value || "Ground station",
+        tz: guessTimeZone(lat, lon),
+      };
       this.liveMap.setObserver(this.observer);
+      this.setStatus(`Ground station set — local times shown in ${this.observer.tz}.`);
+      // Any previously-computed passes were for the old location; prompt a refresh.
+      const panel = document.getElementById("passes-panel");
+      if (panel && panel.querySelector(".passes-table")) {
+        panel.innerHTML = `<div class="empty-state">Location changed — click "Calculate passes" to recompute for ${this.observer.label}.</div>`;
+      }
     };
     [latInput, lonInput, altInput, labelInput].forEach((el) => el.addEventListener("change", apply));
 
@@ -113,6 +132,7 @@ class Dashboard {
         this.setStatus("Geolocation isn't available in this browser.", true);
         return;
       }
+      this.setStatus("Requesting location…");
       navigator.geolocation.getCurrentPosition(
         (pos) => {
           latInput.value = pos.coords.latitude.toFixed(4);
@@ -122,13 +142,73 @@ class Dashboard {
           apply();
           this.liveMap.centerOnObserver(this.observer, 5);
         },
-        () => this.setStatus("Location permission denied.", true)
+        (err) => {
+          // The browser's own provider failed (common on Linux with no
+          // Geoclue/network-location backend). Fall back to coarse
+          // IP-based geolocation so the button still does something useful.
+          const reason = err?.message || `code ${err?.code ?? "unknown"}`;
+          this.setStatus(`Precise location unavailable (${reason}) — trying IP lookup…`);
+          this.locateByIp(latInput, lonInput, altInput, labelInput, apply, reason);
+        },
+        { timeout: 8000 }
       );
     });
 
     document.getElementById("recenter-btn")!.addEventListener("click", () => {
       this.liveMap.centerOnObserver(this.observer, 4);
     });
+  }
+
+  /** Coarse city-level fallback via public IP-geolocation services, used
+   * when navigator.geolocation fails (no GPS/WiFi backend on the host).
+   * Tries each provider in order until one returns coordinates. */
+  private async locateByIp(
+    latInput: HTMLInputElement,
+    lonInput: HTMLInputElement,
+    altInput: HTMLInputElement,
+    labelInput: HTMLInputElement,
+    apply: () => void,
+    originalReason: string
+  ): Promise<void> {
+    const providers: { url: string; parse: (d: any) => { lat: number; lon: number; label: string } | null }[] = [
+      {
+        url: "https://ipapi.co/json/",
+        parse: (d) =>
+          typeof d.latitude === "number" && typeof d.longitude === "number"
+            ? { lat: d.latitude, lon: d.longitude, label: [d.city, d.country_name].filter(Boolean).join(", ") }
+            : null,
+      },
+      {
+        url: "http://ip-api.com/json/?fields=status,country,city,lat,lon",
+        parse: (d) =>
+          d.status === "success" && typeof d.lat === "number" && typeof d.lon === "number"
+            ? { lat: d.lat, lon: d.lon, label: [d.city, d.country].filter(Boolean).join(", ") }
+            : null,
+      },
+    ];
+
+    for (const p of providers) {
+      try {
+        const res = await fetch(p.url, { headers: { Accept: "application/json" } });
+        if (!res.ok) continue;
+        const hit = p.parse(await res.json());
+        if (!hit) continue;
+        latInput.value = hit.lat.toFixed(4);
+        lonInput.value = hit.lon.toFixed(4);
+        altInput.value = "0";
+        labelInput.value = hit.label || "IP location";
+        apply();
+        this.liveMap.centerOnObserver(this.observer, 5);
+        this.setStatus(`Precise location failed (${originalReason}); using approximate IP location instead.`);
+        return;
+      } catch {
+        // try next provider
+      }
+    }
+    this.setStatus(
+      `Could not determine location: precise failed (${originalReason}) and IP lookup was unreachable. Enter lat/lon manually.`,
+      true
+    );
   }
 
   private startLiveLoop(): void {
@@ -151,7 +231,25 @@ class Dashboard {
 
   private updateClock(now: Date): void {
     const el = document.getElementById("utc-clock");
-    if (el) el.textContent = now.toISOString().slice(0, 19).replace("T", " ") + " UTC";
+    if (!el) return;
+    const utc = now.toISOString().slice(0, 19).replace("T", " ") + " UTC";
+    let local: string;
+    try {
+      local =
+        now.toLocaleString("en-GB", {
+          timeZone: this.observer.tz,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          second: "2-digit",
+          hour12: false,
+        }) + ` ${tzAbbrev(this.observer.tz, now)}`;
+    } catch {
+      local = `${this.observer.tz} (invalid tz)`;
+    }
+    el.textContent = `${local}  ·  ${utc}`;
   }
 
   private async calculatePasses(): Promise<void> {
@@ -174,7 +272,7 @@ class Dashboard {
           api.passes({ noradId, lat: this.observer.lat, lon: this.observer.lon, altMeters: this.observer.altMeters, days, minElevation })
         )
       );
-      renderPassesTable(panel, results, this.satMetaById, (noradId, pass) => this.showSkyPlot(noradId, pass));
+      renderPassesTable(panel, results, this.satMetaById, (noradId, pass) => this.showSkyPlot(noradId, pass), this.observer.tz);
     } catch (err) {
       panel.innerHTML = `<div class="empty-state status-error">${(err as Error).message}</div>`;
     } finally {
@@ -188,7 +286,7 @@ class Dashboard {
     if (!sat || !meta) return;
     this.selectedSkyPlot = { sat, pass, color: meta.color };
     this.skyPlot.render(sat, pass, this.observer, meta.color);
-    document.getElementById("sky-plot-title")!.textContent = `${meta.short_name} \u2014 ${new Date(pass.aos).toLocaleTimeString()} pass`;
+    document.getElementById("sky-plot-title")!.textContent = `${meta.short_name} \u2014 ${new Date(pass.aos).toLocaleTimeString(undefined, { timeZone: this.observer.tz })} pass`;
   }
 
   private redrawSkyPlot(): void {

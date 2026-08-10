@@ -5,9 +5,10 @@ export interface PassRow {
   pass: PassEvent;
 }
 
-function fmtTime(iso: string): string {
+function fmtTime(iso: string, timeZone?: string): string {
   const d = new Date(iso);
   return d.toLocaleString(undefined, {
+    timeZone,
     weekday: "short",
     month: "short",
     day: "numeric",
@@ -44,7 +45,8 @@ export function renderPassesTable(
   container: HTMLElement,
   results: PassesResponse[],
   satMetaById: Map<number, SatelliteMeta>,
-  onSelect: (noradId: number, pass: PassEvent) => void
+  onSelect: (noradId: number, pass: PassEvent) => void,
+  timeZone?: string
 ): void {
   container.innerHTML = "";
 
@@ -67,7 +69,7 @@ export function renderPassesTable(
     <thead>
       <tr>
         <th>Satellite</th>
-        <th>AOS (local)</th>
+        <th>AOS${timeZone ? ` (${timeZone.split("/").pop()?.replace("_", " ")})` : " (local)"}</th>
         <th>In</th>
         <th>Duration</th>
         <th>Max El.</th>
@@ -84,7 +86,7 @@ export function renderPassesTable(
     tr.style.setProperty("--row-color", row.satMeta.color);
     tr.innerHTML = `
       <td><span class="sat-swatch" style="background:${row.satMeta.color}"></span>${row.satMeta.short_name}</td>
-      <td>${fmtTime(row.pass.aos)}</td>
+      <td>${fmtTime(row.pass.aos, timeZone)}</td>
       <td class="countdown">${countdown(row.pass.aos)}</td>
       <td>${fmtDuration(row.pass.duration_seconds)}</td>
       <td><span class="elev-pill ${elevationClass(row.pass.max_elevation_deg)}">${row.pass.max_elevation_deg.toFixed(0)}&deg;</span></td>

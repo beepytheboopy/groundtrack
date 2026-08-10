@@ -44,6 +44,8 @@ export interface Observer {
   lon: number;
   altMeters: number;
   label: string;
+  /** IANA timezone for displaying local pass times, e.g. "America/New_York". */
+  tz: string;
 }
 
 export interface LivePosition {

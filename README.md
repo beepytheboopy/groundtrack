@@ -4,6 +4,8 @@ A dashboard for picking weather satellites (METEOR-M2, NOAA-15/18/19, GOES-16/18
 etc.), watching them move on a live map, and finding the next windows when
 each one is high enough above your horizon to receive its downlink signal.
 
+![img](assets/screenshot.png)
+
 **Stack:** Django (backend + orbital math) · vanilla TypeScript (bundled with
 esbuild) · Leaflet (map) · `satellite.js` (client-side SGP4 for the live map) ·
 `sgp4` (server-side SGP4 for pass prediction).

@@ -1,5 +1,7 @@
 import L from "leaflet";
-import type { LivePosition, Observer, SatelliteMeta } from "./types";
+import type { LivePosition, Observer, SatelliteMeta, PassEvent } from "./types";
+import type { TrackedSat } from "./propagate";
+import { propagate } from "./propagate";
 
 const SAT_ICON_SIZE = 12;
 
@@ -150,5 +152,75 @@ export class LiveMap {
       }
     }
     return out;
+  }
+
+  /** Draw the trajectory for a specific pass on the map.
+   *  Returns the polyline layer so the caller can remove it if needed. */
+  drawPassTrajectory(
+    sat: TrackedSat,
+    pass: PassEvent,
+    color: string
+  ): L.LayerGroup {
+    const aos = new Date(pass.aos);
+    const los = new Date(pass.los);
+    const totalMs = los.getTime() - aos.getTime();
+    const steps = Math.max(50, Math.min(200, Math.floor(totalMs / 10000)));
+    const points: [number, number][] = [];
+
+    for (let i = 0; i <= steps; i++) {
+      const t = new Date(aos.getTime() + (totalMs * i) / steps);
+      const pos = propagate(sat, t);
+      if (!pos) continue;
+      points.push([pos.lat, pos.lon]);
+    }
+
+    const trajectory = L.layerGroup().addTo(this.map);
+    if (points.length >= 2) {
+      const splitTrack = this.splitAntimeridian(points);
+      L.polyline(splitTrack, {
+        color,
+        weight: 3,
+        opacity: 1,
+        dashArray: "8 5",
+      }).addTo(trajectory);
+
+      // Passes can occur far from the observer. Move the viewport to the
+      // selected pass so the trajectory is immediately visible after a row
+      // is clicked, rather than leaving it outside the current map view.
+      this.map.fitBounds(L.latLngBounds(points), {
+        padding: [32, 32],
+        maxZoom: 4,
+        animate: false,
+      });
+    }
+
+    // Add AOS/LOS markers
+    const aosPos = propagate(sat, aos);
+    const losPos = propagate(sat, los);
+    if (aosPos) {
+      L.circleMarker([aosPos.lat, aosPos.lon], {
+        radius: 5,
+        color,
+        fillColor: color,
+        fillOpacity: 1,
+        weight: 2,
+      }).addTo(trajectory).bindTooltip(`AOS ${aos.toLocaleTimeString()}`, { direction: "top" });
+    }
+    if (losPos) {
+      L.circleMarker([losPos.lat, losPos.lon], {
+        radius: 5,
+        color,
+        fillColor: "#ef4444",
+        fillOpacity: 1,
+        weight: 2,
+      }).addTo(trajectory).bindTooltip(`LOS ${los.toLocaleTimeString()}`, { direction: "top" });
+    }
+
+    return trajectory;
+  }
+
+  /** Remove a pass trajectory polyline from the map. */
+  removePassTrajectory(trajectory: L.LayerGroup): void {
+    trajectory.remove();
   }
 }

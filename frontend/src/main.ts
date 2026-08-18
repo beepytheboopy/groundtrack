@@ -25,6 +25,7 @@ class Dashboard {
   private observer: Observer = { ...DEFAULT_OBSERVER };
   private selectedIds = new Set<number>();
   private selectedSkyPlot: { sat: TrackedSat; pass: PassEvent; color: string } | null = null;
+  private passTrajectory: L.LayerGroup | null = null;
 
   async init(): Promise<void> {
     const { satellites } = await api.satellites();
@@ -262,6 +263,14 @@ class Dashboard {
       return;
     }
 
+    // Clear any existing pass trajectory
+    if (this.passTrajectory) {
+      this.liveMap.removePassTrajectory(this.passTrajectory);
+      this.passTrajectory = null;
+    }
+    this.selectedSkyPlot = null;
+    this.skyPlot.drawEmpty();
+
     panel.innerHTML = `<div class="empty-state">Calculating passes&hellip;</div>`;
     const button = document.getElementById("calculate-passes-btn") as HTMLButtonElement;
     button.disabled = true;
@@ -286,6 +295,13 @@ class Dashboard {
     if (!sat || !meta) return;
     this.selectedSkyPlot = { sat, pass, color: meta.color };
     this.skyPlot.render(sat, pass, this.observer, meta.color);
+    
+    // Draw the pass trajectory on the map
+    if (this.passTrajectory) {
+      this.liveMap.removePassTrajectory(this.passTrajectory);
+    }
+    this.passTrajectory = this.liveMap.drawPassTrajectory(sat, pass, meta.color);
+    
     document.getElementById("sky-plot-title")!.textContent = `${meta.short_name} \u2014 ${new Date(pass.aos).toLocaleTimeString(undefined, { timeZone: this.observer.tz })} pass`;
   }
 
